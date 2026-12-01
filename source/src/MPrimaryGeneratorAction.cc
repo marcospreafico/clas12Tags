@@ -457,7 +457,7 @@ void MPrimaryGeneratorAction::GeneratePrimaries(G4Event *anEvent) {
                 if (cosmicGeo == "plane") {
                     thiscthe = 1.0;
                 } else {
-                    thiscthe = 0.70711 + (1.0 - 0.70711) * G4UniformRand();  // ctheta between cos(45deg) and 1 → theta in [0°, 45°]
+                    thiscthe = G4UniformRand();  // ctheta between cos(45deg) and 1 → theta in [0°, 45°]
                 }
                 thisthe = acos(thiscthe);
 
@@ -477,7 +477,7 @@ void MPrimaryGeneratorAction::GeneratePrimaries(G4Event *anEvent) {
                     if (cosmicGeo == "plane") {
                         thiscthe = 1.0;
                     } else {
-                        thiscthe = 0.70711 + (1.0 - 0.70711) * G4UniformRand();
+                        thiscthe = G4UniformRand();
                     }
                     thisthe = acos(thiscthe);
 
@@ -487,10 +487,6 @@ void MPrimaryGeneratorAction::GeneratePrimaries(G4Event *anEvent) {
                 if (Nextr > 999999) cout << " !!! LOOPING IN MU EXTRACTION !!! exceeded " << Nextr << " extractions !!!" << Nextr << endl;                
 
             }
-
-    
-
-
 
             // isotropic in phi
             thisPhi = -pi + 2 * pi * G4UniformRand();
