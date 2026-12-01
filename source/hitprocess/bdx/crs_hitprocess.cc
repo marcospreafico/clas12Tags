@@ -20,23 +20,34 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     map<string, double> dgtz;
     vector<identifier> identity = aHit->GetId();
     
+    
+    map<string, double> dgtz;
+    vector<identifier> identity = aHit->GetId();
+    
     int sector = identity[0].id;    //module
+    int xch = identity[1].id;       //coordinates in the module
+    int ych = identity[2].id;
     int xch = identity[1].id;       //coordinates in the module
     int ych = identity[2].id;
     int zch = identity[3].id;
     int SiPM = identity[4].id;
     string crs_material = aHit->GetDetector().GetLogical()->GetMaterial()->GetName();
     
+    
     // Parameter for Crs
     // Babar Crs                        PANDA crystals                      L3 crystals
+    // Babar Crs                        PANDA crystals                      L3 crystals
     map<string, double> light_yield_db = {{"CsI_Tl", 50000 * (1. / MeV)}, {"G4_PbWO4", 310 * (1. / MeV)}, {"G4_BGO", 8000 * (1. / MeV)}};
+    map<string, double> attenuation_lenght_db = {{"CsI_Tl", 30 * cm},     {"G4_PbWO4", 60000 * cm},       {"G4_BGO", 150 * cm}};
     map<string, double> attenuation_lenght_db = {{"CsI_Tl", 30 * cm},     {"G4_PbWO4", 60000 * cm},       {"G4_BGO", 150 * cm}};
     map<string, double> optical_coupling_db = {{"CsI_Tl", 0.6866},        {"G4_PbWO4", 0.9},              {"G4_BGO", 0.7}};
     
     double optical_coupling = optical_coupling_db[crs_material];
     double light_yield_crs = light_yield_db[crs_material];
     double att_length_crs = attenuation_lenght_db[crs_material]; // compatible with NO ATT Lenght as measured for cosmic muons
+    double att_length_crs = attenuation_lenght_db[crs_material]; // compatible with NO ATT Lenght as measured for cosmic muons
     double veff_crs = 30 / 1.8 * cm / ns;                     // light velocity in crystal
+    
     
     //parameters of SiPM
     int sipm_size = SiPM/100;
@@ -51,6 +62,7 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     double readout_surface_crs = 0.;
     double length_crs = 0.;
     double readout_pos = 0;
+    double readout_pos = 0;
     if(aHit->GetDetector().type == "Box"){
         double sside_crs = 2 * aHit->GetDetector().dimensions[0];
         double lside_crs = 2 * aHit->GetDetector().dimensions[1];
@@ -60,12 +72,28 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     }else if(aHit->GetDetector().type == "Trd"){ // if trd readout on larger face
         double sside_crs = 2 * std::max(aHit->GetDetector().dimensions[0], aHit->GetDetector().dimensions[1]);
         double lside_crs = 2 * std::max(aHit->GetDetector().dimensions[2], aHit->GetDetector().dimensions[3]);
+        length_crs = 2*aHit->GetDetector().dimensions[2];
+        readout_pos = -length_crs/2;
+    }else if(aHit->GetDetector().type == "Trd"){ // if trd readout on larger face
+        double sside_crs = 2 * std::max(aHit->GetDetector().dimensions[0], aHit->GetDetector().dimensions[1]);
+        double lside_crs = 2 * std::max(aHit->GetDetector().dimensions[2], aHit->GetDetector().dimensions[3]);
         readout_surface_crs = sside_crs * lside_crs * mm * mm;
+        length_crs = 2*aHit->GetDetector().dimensions[4];
+        if(aHit->GetDetector().dimensions[0] > aHit->GetDetector().dimensions[1]) readout_pos = length_crs/2;
+        else readout_pos = -length_crs/2;
         length_crs = 2*aHit->GetDetector().dimensions[4];
         if(aHit->GetDetector().dimensions[0] > aHit->GetDetector().dimensions[1]) readout_pos = length_crs/2;
         else readout_pos = -length_crs/2;
     }
     
+    double light_coll_crs = sensor_surface_crs / readout_surface_crs;
+    if (light_coll_crs > 1) light_coll_crs = 1.;
+    
+    double etot_crs = 0;
+    double time_crs = 0;
+    
+    double tdc_conv_crs = 1. / ns;               // TDC conversion factor
+    double T_offset_crs = 0 * ns;
     double light_coll_crs = sensor_surface_crs / readout_surface_crs;
     if (light_coll_crs > 1) light_coll_crs = 1.;
     
@@ -82,8 +110,16 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     
     // Get info about detector material to eveluate Birks effect
     double birks_constant = aHit->GetDetector().GetLogical()->GetMaterial()->GetIonisation()->GetBirksConstant();
+    double ADC_crs = 0;
+    double TDC_crs = 4096;
+    
+    double TDCB = 4096; // no idea what's this
+    
+    // Get info about detector material to eveluate Birks effect
+    double birks_constant = aHit->GetDetector().GetLogical()->GetMaterial()->GetIonisation()->GetBirksConstant();
     
     // forcing Birks for CsI(Tl) from arxiv.org/pdf/0911.3041 and checked with alpha
+    // birks_constant=3.2e-3 best at  8e-3
     // birks_constant=3.2e-3 best at  8e-3
     if(crs_material == "CsI_Tl"){
         birks_constant = 3.2e-3; // g / MeV / cm^2
@@ -92,7 +128,20 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     }else if(crs_material == "G4_BGO"){
         // Here the paper does not provide a value for BGO
         birks_constant = 0;
+        birks_constant = 0;
     }
+    
+    double time_min_crs[4] = { 0, 0, 0, 0 };
+    
+    vector<G4ThreeVector> Lpos = aHit->GetLPos();
+    vector<G4double> Edep = aHit->GetEdep();
+    vector<G4double> Dx = aHit->GetDx();
+    
+    // Charge for each step
+    vector<int> charge = aHit->GetCharges();
+    vector<G4double> times = aHit->GetTime();
+    
+    unsigned int nsteps = Edep.size();
     
     double time_min_crs[4] = { 0, 0, 0, 0 };
     
@@ -110,7 +159,13 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     
     double* test;
     double tim;
+    double Etot = 0;
     
+    double* test;
+    double tim;
+    
+    double pe_int_crs = 0;
+    double pe_crs = 0.;
     double pe_int_crs = 0;
     double pe_crs = 0.;
     
@@ -122,7 +177,17 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
         Nsamp_int = 500;
     }
     double sigmaTR_crs = 0.; //??
+    double sigmaTR_crs = 0.; //??
     
+    for (unsigned int s = 0; s < nsteps; s++) {
+        Etot = Etot + Edep[s];
+    }
+    
+    double effective_ly = 40; // effective LY to skip all the constants
+    // Effectively each side sees 20 phe, but here i start from the whole
+    // energy deposition
+    
+    double Etot_B= 0;
     for (unsigned int s = 0; s < nsteps; s++) {
         Etot = Etot + Edep[s];
     }
@@ -135,17 +200,16 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     
     if (Etot > 0) {
         for (unsigned int s = 0; s < nsteps; s++) {
+    if (Etot > 0) {
+        for (unsigned int s = 0; s < nsteps; s++) {
             double Edep_B = BirksAttenuation(Edep[s], Dx[s], charge[s], birks_constant);
             Etot_B += Edep_B;
             
             double d_crs = fabs(readout_pos / 2 - Lpos[s].z());
+            double d_crs = fabs(readout_pos / 2 - Lpos[s].z());
             
             // evaluate total energy and time for left readout
-<<<<<<< HEAD
-            etot_crs += Edep_B/2 * exp(-d_crs / att_length_crs);
-=======
             etot_crs += Edep_B * exp(-d_crs / att_length_crs);
->>>>>>> origin/frederic
             // WARNING: here there was a division for a factor 2 to account for half light going to each side
             time_crs += (times[s] + d_crs / veff_crs) / nsteps;
             if (etot_crs > 0.) {
@@ -172,7 +236,23 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
             wf->SetPoint(s, s, test[s]);
         }
         TFile* fout = new TFile("test_wf.root", "recreate");
+        TFile* fout = new TFile("test_wf.root", "recreate");
         fout->cd();
+        wf->Write(); fout->Write(); fout->Close();
+        */
+       
+        //pe_int_crs = pe_crs;
+        
+        
+        // This variable corrects for the integration window used
+        //        double  ts =  0.680, fs =  0.64, tl =  3.34, fl = 0.36; // fraction of long /short time; value of long/short time
+        //        if(crs_material == "G4_PbWO4"){
+        //            ts = 0.00680; fs= 0.64; tl = 0.0334; fl =  0.36;
+        //        } else if(crs_material == "CsI_Tl"){
+        //            ts =  0.680; fs =  0.64; tl =  3.34; fl = 0.36;
+        //        }
+        //        double digiframe =  Nsamp_int * 4. / 1000.;
+        //        double sigfrac = 1 - (fs* exp(-digiframe / ts) + fl * exp(-digiframe / tl)); // fraction of signal contained in a digiframe digitalization window
         wf->Write(); fout->Write(); fout->Close();
         */
        
@@ -200,14 +280,29 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
         if(crs_material == "G4_BGO") ofile << pe_crs << " " << pe_int_crs << Etot << " " << etot_crs << endl;//ofile << etot_crs << endl; //ADCL_crs << endl;
         //cout << etotL_crs << endl;
         ofile.close();
+        // Measure energy from effective LY
+        ADC_crs = 1.*(pe_int_crs)/effective_ly;
+        //additioanl gaussian spread for no reason now
+        //(light_yield_crs * sensor_qe_crs * optical_coupling * light_coll_crs * 0.5); // * sigfrac); // in MeV
+        // NOTE: factor 2 takes into account that light is considered evenly split between the two faces of the crystal;
+        
+        // DEBUGGING - save energy deposited in file
+        ofstream ofile("edep.txt", std::ios::app);
+        if(crs_material == "G4_BGO") ofile << pe_crs << " " << pe_int_crs << Etot << " " << etot_crs << endl;//ofile << etot_crs << endl; //ADCL_crs << endl;
+        //cout << etotL_crs << endl;
+        ofile.close();
         
         //cout << peL_crs << " " << peL_int_crs/sigfrac << " ( was " << peL_int_crs << ")" << endl;
         
         TDC_crs = int(tim) + ((time_min_crs[1] + T_offset_crs + G4RandGauss::shoot(0., sigmaTR_crs)) * tdc_conv_crs);
+        TDC_crs = int(tim) + ((time_min_crs[1] + T_offset_crs + G4RandGauss::shoot(0., sigmaTR_crs)) * tdc_conv_crs);
         
         //Assigning to TDCB the usual timing seen by sipm1 (TDCR)
         TDCB = ((time_min_crs[1] + T_offset_crs + G4RandGauss::shoot(0., sigmaTR_crs)) * tdc_conv_crs);
+        //Assigning to TDCB the usual timing seen by sipm1 (TDCR)
+        TDCB = ((time_min_crs[1] + T_offset_crs + G4RandGauss::shoot(0., sigmaTR_crs)) * tdc_conv_crs);
     }
+    // closes (Etot > 0) loop
     // closes (Etot > 0) loop
     
     if (verbosity > 4) {
@@ -219,12 +314,12 @@ map<string, double> crs_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     
     //WARNING: tdc changed
     dgtz["hitn"]      = hitn;
-    dgtz["sector"]    = sector;
-    dgtz["layer"]     = zch;
-    dgtz["component"] = xch+100*ych;
+    dgtz["sector"]    = sector;    // channel number
+    dgtz["layer"]     = ych;       // row index (0-11)
+    dgtz["component"] = xch;       // 4-digit crystal serial number
     dgtz["ADC_order"] = 0;
     dgtz["ADC_ADC"]   = 1000*ADC_crs; //output = energy in keV
-    dgtz["ADC_time"]  = 1000*Etot_B; //TDC_crs;
+    dgtz["ADC_time"]  = time_crs; // output = time in ps
     dgtz["ADC_ped"]   = 0;
     
 //    	dgtz["adcl"] = ADC_crs;	  //
@@ -290,6 +385,8 @@ double* crs_HitProcess::WaveForm(double npe, double* time, string crs_material){
     }
     else if(crs_material == "CsI_Tl"){
         p = { 0., 0.680, 0.64, 3.34, 0.36, 0. }; // BaBar CsI
+    } else if(crs_material == "G4_BGO"){
+        p = { 0., 0.060, 0.10, 0.230, 0.90, 0. }; // PbWO4
     } else if(crs_material == "G4_BGO"){
         p = { 0., 0.060, 0.10, 0.230, 0.90, 0. }; // PbWO4
     }
