@@ -30,7 +30,7 @@
 <option name="RECORD_PASSBY" value="0" />
 
 <option name="COSMICRAYS" value="default, 2.0*GeV, 100.0*GeV, muon"/>
-<option name="COSMICAREA"  value="0.0*cm, 0.0*cm, 0.0*cm, 50.0*cm, sph"/>
+<option name="COSMICAREA"  value="0.0*cm, 0.0*cm, 0.0*cm, 100.0*cm, sph"/>
 <!--<option name="COSMICAREA"  value="0.0*cm, 100.0*cm, 0.0*cm, 18.0*cm, plane"/>-->
 
 
