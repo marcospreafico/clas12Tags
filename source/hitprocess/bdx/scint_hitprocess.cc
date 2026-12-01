@@ -26,7 +26,11 @@ map<string, double> scint_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
     // Parameters for plastic scintillator
     double light_yield       = 9200;            // photons / MeV
+<<<<<<< HEAD
     double attenuation_length = 50 * cm;       // attenuation length in plastic
+=======
+    double attenuation_length = 100 * cm;       // attenuation length in plastic
+>>>>>>> origin/evio
     double veff              = 13 * cm / ns;    // effective velocity of light
     double sipm_pde          = 0.5;             // SiPM photon detection efficiency
 
@@ -57,9 +61,15 @@ map<string, double> scint_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     double etot    = 0;   // light collected at readout after attenuation
     double time_hit = 0;  // average hit time at readout
     double ADC_scint = 0;
+<<<<<<< HEAD
     double TDC     = 4096; 
 
     double eff_ly = 22.04; // effective LY ???? is different to light_yield by such a big factor? 
+=======
+    double TDC     = 4096; // non capisco bene cosa e il TDC?
+
+    double eff_ly = 40; // effective LY ???? is different to light_yield by such a big factor? 
+>>>>>>> origin/evio
 
     if (Etot > 0) {
         for (unsigned int s = 0; s < nsteps; s++) {
@@ -81,6 +91,7 @@ map<string, double> scint_HitProcess::integrateDgt(MHit* aHit, int hitn) {
 
         // Convert energy to photoelectrons
         double npe = etot * eff_ly;  // number of detected photoelectrons 
+<<<<<<< HEAD
 
         // Apply Poisson fluctuations to the number of photoelectrons (Ask M. Spreafico if this is needed when using WF)
         npe = G4Poisson(npe);
@@ -90,6 +101,9 @@ map<string, double> scint_HitProcess::integrateDgt(MHit* aHit, int hitn) {
         // double sigma_sipm = 3.67;
         // npe = G4RandGauss::shoot(npe, sigma_sipm);
         // if (npe < 0) npe = 0;
+=======
+        //(devo anche fare int()?)
+>>>>>>> origin/evio
 
         // ADC: energy from effective LY
         ADC_scint = npe;
@@ -103,7 +117,11 @@ map<string, double> scint_HitProcess::integrateDgt(MHit* aHit, int hitn) {
     dgtz["component"] = module;
     dgtz["ADC_order"] = 0;
     dgtz["ADC_ADC"]   = 1000 * ADC_scint;     // number of photoelectrons
+<<<<<<< HEAD
     dgtz["ADC_time"]  = TDC;           // time at readout in ns
+=======
+    dgtz["ADC_time"]  = 1000 * Etot_B;       
+>>>>>>> origin/evio
     dgtz["ADC_ped"]   = 0;
 
     return dgtz;
